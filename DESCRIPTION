@@ -47,5 +47,6 @@ biocViews:
     ImmunoOncology,
     SingleCell,
     Software,
-    Visualization
+    Visualization,
+    Coverage
 RoxygenNote: 8.0.0
