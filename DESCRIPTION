@@ -29,11 +29,17 @@ Imports:
     Matrix,
     patchwork,
     Seurat,
-    SeuratObject
+    SeuratObject,
+    SingleCellExperiment,
+    SummarizedExperiment,
+    S4Vectors,
+    stats,
+    utils
 Suggests:
     testthat (>= 3.0.0),
     knitr,
-    rmarkdown
+    rmarkdown,
+    BiocStyle
 VignetteBuilder: knitr
 Config/testthat/edition: 3
 biocViews:

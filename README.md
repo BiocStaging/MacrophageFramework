@@ -30,14 +30,23 @@ Macrophage identity detection is intentionally separated from biological-state p
 
 ## Installation
 
+The package can be installed from Bioconductor using:
+
+```r
+if (!requireNamespace("BiocManager", quietly = TRUE)) {
+    install.packages("BiocManager")
+}
+
+BiocManager::install("MacrophageFramework")
+
+```r
+
 The development version can currently be installed from GitHub:
 
 ```r
 install.packages("remotes")
 remotes::install_github("AlessandroPalma-hub/MacrophageFramework")
 ```
-
-The package is under active development and is intended for submission to Bioconductor.
 
 ## Basic usage
 
