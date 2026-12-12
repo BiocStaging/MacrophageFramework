@@ -3,7 +3,7 @@ title: "A multidimensional framework for macrophage profiling with MacrophageFra
 author: "Alessandro Palma"
 date: "`r Sys.Date()`"
 output:
-  rmarkdown::html_vignette:
+  BiocStyle::html_document:
     toc: true
 vignette: >
   %\VignetteIndexEntry{A multidimensional framework for macrophage profiling with MacrophageFramework}
@@ -12,6 +12,7 @@ vignette: >
 ---
 
 ```{r setup, include=FALSE}
+
 knitr::opts_chunk$set(
   collapse = TRUE,
   comment = "#>",
@@ -19,6 +20,21 @@ knitr::opts_chunk$set(
 )
 
 library(MacrophageFramework)
+
+```
+
+# Installation
+
+To install MacrophageFramework from Bioconductor, use:
+
+```{r install, eval=FALSE}
+
+if (!requireNamespace("BiocManager", quietly = TRUE)) {
+    install.packages("BiocManager")
+}
+
+BiocManager::install("MacrophageFramework")
+
 ```
 
 # Introduction
@@ -34,6 +50,7 @@ This vignette demonstrates the workflow using a small subset of a publicly avail
 The package includes a Seurat object containing 2,000 cells and 14,875 genes. The object includes expression data, cell metadata, cluster assignments, and a UMAP embedding.
 
 ```{r load-data}
+
 demo_file <- system.file(
   "extdata",
   "GSE114725_demo.rds",
@@ -50,6 +67,7 @@ dim(demo_seurat)
 colnames(demo_seurat[[]])
 Seurat::Reductions(demo_seurat)
 SeuratObject::Layers(demo_seurat[["RNA"]])
+
 ```
 
 The demonstration object is provided to make the vignette lightweight and reproducible. The original dataset can be retrieved from the Gene Expression Omnibus using accession [GSE114725](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE114725).
@@ -66,9 +84,11 @@ For a Seurat object, the function uses the active identities returned by `Seurat
 In this example, we explicitly select `seurat_clusters`:
 
 ```{r select-clusters}
+
 Seurat::Idents(demo_seurat) <- "seurat_clusters"
 
 table(Seurat::Idents(demo_seurat))
+
 ```
 
 The framework does not perform clustering or change the cluster assignments. The cluster is the primary unit for the summarized profiles, while cell-level values can be used to examine the distribution and heterogeneity of program scores within clusters.
@@ -78,6 +98,7 @@ The framework does not perform clustering or change the cluster assignments. The
 The following call runs the analysis on the demonstration object. `layer = "counts"` selects the RNA count layer, and `reduction = "umap"` makes the existing UMAP coordinates available to output routines that use an embedding. Setting `save_outputs = FALSE` avoids writing files when building the vignette; the results remain available in the returned R object.
 
 ```{r framework-analysis}
+
 demo_result <- analyze_macrophage_profile(
   object = demo_seurat,
   assay = "RNA",
@@ -92,6 +113,7 @@ demo_result <- analyze_macrophage_profile(
 names(demo_result)
 demo_result$analyzed_clusters
 length(demo_result$analyzed_cells)
+
 ```
 
 ## Macrophage detection
@@ -101,6 +123,7 @@ When `detect_macrophages = TRUE`, the framework evaluates a macrophage-associate
 The detector output includes cluster-level metrics and a status indicating whether each cluster passed the inclusion criterion. The percentage of detectable cells and the core coverage/coherence metrics provide additional context, but they are not interchangeable with the core score.
 
 ```{r detector-summary}
+
 detector_table <- demo_result$macrophage_detection$cluster_metrics
 
 if (!is.null(detector_table)) {
@@ -121,6 +144,7 @@ if (!is.null(detector_table)) {
     caption = "Cluster-level macrophage detector metrics for the demonstration dataset."
   )
 }
+
 ```
 
 Only cells belonging to the included clusters are used for downstream framework profiling. The full detector table is retained in `demo_result$macrophage_detection`, allowing users to inspect both included and excluded clusters.
@@ -130,6 +154,7 @@ Only cells belonging to the included clusters are used for downstream framework 
 If macrophage clusters have already been identified using independent evidence, the detector can be bypassed by setting `detect_macrophages = FALSE` and supplying their labels through `macrophage_clusters`. The labels must match the cluster identities in the object (or the `clusters` vector when using a matrix).
 
 ```{r manual-clusters, eval=FALSE}
+
 manual_result <- analyze_macrophage_profile(
   object = demo_seurat,
   assay = "RNA",
@@ -140,6 +165,7 @@ manual_result <- analyze_macrophage_profile(
   species = "Human",
   save_outputs = FALSE
 )
+
 ```
 
 The labels in this example are illustrative of the demonstration clustering. For a new dataset, replace them with cluster labels justified by the user's own analysis. In this mode, `macrophage_detection` is `NULL`, because the independent detector was not run.
@@ -155,8 +181,10 @@ The profile is multidimensional: a cluster can show signals from several program
 The program score summarizes the expression signal associated with the genes and weights defined for each program. The framework starts from the supplied expression values, performs transcriptome-wide library-size normalization with a scale factor of 10,000, applies `log1p`, and calculates a weighted mean over the genes belonging to each program.
 
 ```{r program-scores}
+
 dim(demo_result$profile$scores)
 round(demo_result$profile$scores, 3)
+
 ```
 
 A higher score indicates a stronger expression-derived signal for that program under the framework's scoring procedure. Scores are not probabilities and should not be interpreted as a direct estimate of the proportion of cells in a biological state.
@@ -166,8 +194,10 @@ A higher score indicates a stronger expression-derived signal for that program u
 Coverage summarizes the fraction of program genes detected, without applying the program weights. It complements intensity: two clusters can have similar scores but differ in how broadly the program genes are detected.
 
 ```{r program-coverage}
+
 dim(demo_result$profile$coverage)
 round(demo_result$profile$coverage, 3)
+
 ```
 
 ## Program coherence
@@ -175,14 +205,18 @@ round(demo_result$profile$coverage, 3)
 Coherence summarizes pairwise agreement among observed genes within a program, using the program gene weights. It is intended as a diagnostic measure of the consistency of the observed expression pattern, not as an independent validation of biological function. At least two observed program genes are required; where this requirement is not met, the coherence value is `NA`, not zero.
 
 ```{r program-coherence}
+
 dim(demo_result$profile$coherence)
 round(demo_result$profile$coherence, 3)
+
 ```
 
 The profile also contains `coherence_IQR`, which describes the interquartile range of the cell-level coherence values for each program and cluster:
 
 ```{r coherence-variability}
+
 round(demo_result$profile$coherence_IQR, 3)
+
 ```
 
 ## Similarity between cluster profiles
@@ -190,47 +224,78 @@ round(demo_result$profile$coherence_IQR, 3)
 The similarity matrix compares clusters using cosine similarity between their program-intensity vectors. It describes resemblance between the multidimensional profiles; it does not establish that clusters are identical, should be merged, or share the same developmental origin.
 
 ```{r profile-similarity}
+
 dim(demo_result$similarity)
 round(demo_result$similarity, 3)
+
 ```
 
 # Visual summaries
 
-The package includes precomputed figures from the demonstration workflow so that the vignette can show the visual outputs without requiring each plot to be regenerated during every build. These images are illustrative outputs bundled with the vignette; the code above separately runs the analysis and exposes its returned results.
+The package provides plotting functions to visualize multidimensional macrophage profiles and their relationships. All figures below are generated directly from the results returned by analyze_macrophage_profile().
 
-## Original computational clusters
+## Original clusters and macrophage profile
 
-The original clustering provides the computational context for macrophage detection and characterization.
+The UMAP visualization displays the original computational clusters alongside their corresponding macrophage profile annotations. Clusters not selected for downstream profiling are shown without a profile label.
 
-![Original computational clusters](figures/10_UMAP_original_clusters.png){width=100%}
+```{r macrophage-umap, fig.width=20, fig.height=9, out.width="100%"}
 
-## Macrophage detection
+p_umap <- plot_macrophage_umap(
+  result = demo_result,
+  object = demo_seurat,
+  clusters = SeuratObject::Idents(demo_seurat),
+  cell_names = colnames(demo_seurat),
+  reduction = "umap"
+)
 
-The detector visualization summarizes which clusters were selected for downstream profiling. Detection is a computational screening step and should not be treated as a substitute for independent validation.
+p_umap & ggplot2::theme(
+  text = ggplot2::element_text(size = 28),
+  axis.title = ggplot2::element_text(size = 28),
+  axis.text = ggplot2::element_text(size = 22),
+  legend.title = ggplot2::element_text(size = 24),
+  legend.text = ggplot2::element_text(size = 22),
+  plot.title = ggplot2::element_text(size = 30)
+)
 
-![Macrophage detector](figures/11_UMAP_macrophage_detector.png){width=100%}
+```
 
-## Multidimensional framework annotation
+## Multidimensional macrophage profiles
 
-The framework represents selected clusters through combinations of lineage-associated and functional programs rather than forcing each cluster into a single activation category.
+Program-intensity profiles summarize the relative contribution of each molecular program across the analyzed clusters. Values are normalized to unit Euclidean norm for visualization, allowing comparison of the multidimensional structure of the profiles rather than their absolute score magnitudes.
 
-![Framework annotation](figures/12_UMAP_framework_annotation.png){width=100%}
+```{r macrophage-profile}
 
-## Program intensity
+p_profile <- plot_macrophage_profile(demo_result)
 
-![Program intensity](figures/13_heatmap_program_scores.png){width=100%}
+p_profile + ggplot2::theme(
+  text = ggplot2::element_text(size = 13),
+  axis.title = ggplot2::element_text(size = 13),
+  axis.text = ggplot2::element_text(size = 11),
+  legend.title = ggplot2::element_text(size = 12),
+  legend.text = ggplot2::element_text(size = 11),
+  plot.title = ggplot2::element_text(size = 15)
+)
 
-## Program coverage
+```
 
-![Program coverage](figures/14_heatmap_program_coverage.png){width=100%}
+## Biological profile similarity
 
-## Program coherence
+Cosine similarity quantifies the similarity between macrophage profiles based on their multidimensional program scores. This visualization highlights shared and distinct molecular configurations across the analyzed clusters.
 
-![Program coherence](figures/15_heatmap_program_coherence.png){width=100%}
+```{r macrophage-similarity}
 
-## Similarity between cluster profiles
+p_similarity <- plot_macrophage_similarity(demo_result)
 
-![Profile similarity](figures/16_heatmap_profile_similarity.png){width=100%}
+p_similarity + ggplot2::theme(
+  text = ggplot2::element_text(size = 18),
+  axis.title = ggplot2::element_text(size = 18),
+  axis.text = ggplot2::element_text(size = 16),
+  legend.title = ggplot2::element_text(size = 17),
+  legend.text = ggplot2::element_text(size = 16),
+  plot.title = ggplot2::element_text(size = 20)
+)
+
+```
 
 # Alternative input: expression matrix and cluster assignments
 
@@ -239,6 +304,7 @@ The matrix-based mode is useful when expression data and cluster labels are alre
 The following example extracts the count matrix and matching identities from the demonstration object. It is not evaluated during the vignette build because it repeats the same analysis using the alternative input interface.
 
 ```{r matrix-input, eval=FALSE}
+
 counts <- Seurat::GetAssayData(
   demo_seurat,
   assay = "RNA",
@@ -255,6 +321,7 @@ matrix_result <- analyze_macrophage_profile(
   species = "Human",
   save_outputs = FALSE
 )
+
 ```
 
 For non-Seurat inputs, the framework does not receive a dimensionality-reduction embedding through this interface. The matrix and cluster vector must be aligned correctly; the function checks that the number of cluster labels equals the number of cells and that gene and cell names are present.
@@ -277,10 +344,31 @@ The returned object is a list. Commonly used elements include:
 The complete structure can be inspected with:
 
 ```{r inspect-outputs, eval=FALSE}
+
 str(demo_result, max.level = 1)
+
 ```
 
 Interpret the quantitative profile as the primary result. Text annotations are secondary summaries and should not replace inspection of scores, coverage, coherence, cluster size, and the underlying biological context. The framework does not infer definitive developmental origin from lineage-associated expression programs; markers associated with recruitment, residency, or functional state may reflect overlapping biological processes.
+
+# Comparison with existing approaches
+
+Several computational approaches can be used to annotate myeloid populations or characterize macrophage-associated transcriptional programs. These methods address related but distinct analytical questions and should not necessarily be considered interchangeable.
+
+| Approach | Main purpose | Main analytical output |
+|---|---|---|
+| **MACanalyzeR** | Characterization of macrophage polarization | Polarization-associated macrophage states |
+| **CellTypist** | Reference-based cell-type annotation | Predicted cell identities based on pretrained transcriptional models |
+| **Seurat `AddModuleScore`** | General gene-set scoring | Relative enrichment scores for predefined gene sets |
+| **MacrophageFramework** | Macrophage detection and multidimensional profiling | Lineage-associated and functional program scores, together with coverage, coherence, and cluster-profile similarity |
+
+MacrophageFramework differs from conventional cell-type annotation approaches by focusing on the multidimensional transcriptional organization of macrophage populations rather than assigning each population to a single predefined identity. Its two lineage-associated programs (Monocyte-associated and Resident-associated) are evaluated independently from five Functional State programs (Inflammatory, Repair-associated, Lipid-associated, ECM-remodeling, and IFN-responsive).
+
+In addition to program intensity, the framework provides complementary measures of **coverage** and **coherence**, which describe gene detection frequency and the internal consistency of the observed program genes, respectively. Pairwise similarity analysis further enables comparison of multidimensional cluster profiles.
+
+These approaches are complementary: cell-type annotation and polarization methods provide useful categorical representations, whereas general module-scoring methods quantify predefined gene-set expression. MacrophageFramework integrates macrophage detection with lineage-associated and functional characterization, retaining multiple dimensions of macrophage heterogeneity within the same analytical framework.
+
+A direct comparison with MACanalyzeR, CellTypist, and Seurat `AddModuleScore` is presented in the accompanying manuscript.
 
 # Reproducibility and limitations
 
@@ -293,5 +381,7 @@ For a complete analysis of the original dataset, retrieve GSE114725, document th
 # Session information
 
 ```{r session-info}
+
 sessionInfo()
+
 ```
