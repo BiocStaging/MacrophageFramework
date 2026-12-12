@@ -1,7 +1,7 @@
 Package: MacrophageFramework
 Type: Package
 Title: Multidimensional Macrophage Profiling
-Version: 0.99.1
+Version: 0.99.2
 Authors@R:
     person(
         "Alessandro", "Palma",
