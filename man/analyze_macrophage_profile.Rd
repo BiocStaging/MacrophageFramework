@@ -9,37 +9,52 @@ analyze_macrophage_profile(
   clusters = NULL,
   ontology = NULL,
   object = NULL,
-  assay = "RNA",
+  assay = NULL,
   layer = NULL,
+  cluster_col = "seurat_clusters",
   reduction = NULL,
   detect_macrophages = TRUE,
   macrophage_clusters = NULL,
   min_core_score = 0.1,
   species = "Human",
   output_dir = "MacrophageFramework_output",
-  save_outputs = TRUE
+  save_outputs = FALSE,
+  return_format = c("list", "SingleCellExperiment")
 )
 }
 \arguments{
 \item{expression}{A gene-by-cell expression matrix. Ignored when
 \code{object} is supplied.}
 
-\item{clusters}{A vector assigning each cell to a cluster. Ignored when
-\code{object} is supplied.}
+\item{clusters}{Optional vector assigning each cell to a cluster.
+When \code{object} is a SingleCellExperiment, supplied cluster
+assignments are aligned to cell names and must agree with the
+corresponding metadata column when it is available. When
+\code{object} is a Seurat object, cluster identities are extracted
+from the object.}
 
 \item{ontology}{Optional Framework ontology. If \code{NULL}, the default
 ontology is loaded with \code{\link{load_ontology}}.}
 
-\item{object}{Optional Seurat object. If supplied, expression data and
-cluster identities are extracted automatically.}
+\item{object}{Optional Seurat or SingleCellExperiment object. If supplied,
+expression data and cell embeddings are extracted automatically.}
 
-\item{assay}{Assay to use when \code{object} is a Seurat object.}
+\item{assay}{Assay to use when \code{object} is supplied. Defaults to
+\code{"RNA"} for Seurat objects and \code{"counts"} for
+SingleCellExperiment objects.}
 
-\item{layer}{Expression layer to use when \code{object} is a Seurat object.
-If \code{NULL}, available count or data layers are selected automatically.}
+\item{layer}{Expression layer to use when \code{object} is a Seurat
+object. If \code{NULL}, available count or data layers are selected
+automatically.}
 
-\item{reduction}{Reduction used to obtain the embedding from a Seurat
-object. If \code{NULL}, an available embedding is selected automatically.}
+\item{cluster_col}{Name of the column in \code{colData(object)} containing
+cluster assignments when \code{object} is a SingleCellExperiment and
+\code{clusters} is not supplied. Defaults to
+\code{"seurat_clusters"}.}
+
+\item{reduction}{Name of the dimensionality reduction used to obtain
+the embedding from a Seurat or SingleCellExperiment object.
+If \code{NULL}, an available embedding is selected automatically.}
 
 \item{detect_macrophages}{Logical indicating whether the independent
 macrophage detector should be run.}
@@ -59,13 +74,23 @@ include \code{"Human"} and \code{"Mouse"}.}
 
 \item{save_outputs}{Logical indicating whether analysis results and
 visualization outputs should be written to \code{output_dir}.}
+
+\item{return_format}{Output format. Either \code{"list"} or
+\code{"SingleCellExperiment"}. The latter requires a
+SingleCellExperiment input and returns the original object with
+Framework results stored in its metadata and cell-level information
+added to its \code{colData}.}
 }
 \value{
-A list containing macrophage detection results, Framework profiles,
-  similarity, hierarchy, program scores, coverage and coherence diagnostics,
-  ontology, annotations, embedding information, and the analyzed cells and
-  clusters. When \code{save_outputs = TRUE}, the list also contains paths
-  to the generated output files.
+By default, a list containing macrophage detection results,
+  Framework profiles, similarity, hierarchy, program scores, coverage
+  and coherence diagnostics, ontology, annotations, embedding
+  information, and the analyzed cells and clusters. When
+  \code{return_format = "SingleCellExperiment"}, the original
+  SingleCellExperiment object is returned with cell-level information
+  added to \code{colData} and the complete Framework result stored in
+  \code{metadata}. When \code{save_outputs = TRUE}, the result also
+  contains paths to the generated output files.
 }
 \description{
 Runs the independent macrophage detector and applies the Macrophage
@@ -74,10 +99,12 @@ macrophage identity independently from the Framework ontology, whereas the
 Framework characterizes lineage-associated and functional-state programs.
 }
 \details{
-The function accepts either a gene-by-cell expression matrix together with
-cluster assignments or a Seurat object. For Seurat objects, expression data
-and cluster identities are extracted automatically. The Framework ontology
-is version 0.4 by default.
+The function accepts a gene-by-cell expression matrix together with
+cluster assignments, a Seurat object, or a SingleCellExperiment object.
+For Seurat and SingleCellExperiment objects, expression data and cell
+embeddings are extracted automatically. Cluster assignments can be
+retrieved from object metadata or supplied explicitly. The Framework
+ontology is version 0.4 by default.
 }
 \examples{
 ontology <- load_ontology("v0.4")

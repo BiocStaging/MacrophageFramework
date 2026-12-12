@@ -7,7 +7,7 @@
 .get_embedding(object, reduction = NULL)
 }
 \arguments{
-\item{object}{A Seurat object.}
+\item{object}{A Seurat or SingleCellExperiment object.}
 
 \item{reduction}{Optional name of the dimensional reduction to use.}
 }
@@ -15,7 +15,8 @@
 A two-column matrix containing the embedding coordinates.
 }
 \description{
-Retrieves a precomputed two-dimensional embedding from a Seurat object.
+Retrieves a precomputed two-dimensional embedding from a Seurat or
+SingleCellExperiment object.
 If no reduction is specified, UMAP, t-SNE, or the first two PCA
 dimensions are searched in this order.
 }
