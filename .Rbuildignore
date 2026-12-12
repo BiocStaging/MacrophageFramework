@@ -1,0 +1,4 @@
+^doc$
+^Meta$
+^vignettes/MacrophageFramework\.html$
+^\.DS_Store$
