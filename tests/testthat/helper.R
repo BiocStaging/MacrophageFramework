@@ -55,3 +55,13 @@ cluster_labels <- c(
   "Cluster1",
   "Cluster2"
 )
+
+test_output_result <- MacrophageFramework::analyze_macrophage_profile(
+  expression = test_log,
+  clusters = cluster_labels,
+  ontology = test_ontology,
+  detect_macrophages = FALSE,
+  macrophage_clusters = unique(cluster_labels),
+  species = "Human",
+  save_outputs = FALSE
+)

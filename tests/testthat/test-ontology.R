@@ -31,3 +31,12 @@ test_that("ontology loads correctly", {
   )
 
 })
+
+test_that("ontology loading rejects unavailable versions", {
+  
+  expect_error(
+    load_ontology(version = "v99.9"),
+    "Ontology version 'v99.9' was not found"
+  )
+  
+})
