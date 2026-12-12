@@ -1045,14 +1045,6 @@ plot_macrophage_umap <- function(result,
   # Figures
   # ----------------------------------------------------------
 
-  if (!requireNamespace("ggplot2", quietly = TRUE)) {
-    warning(
-      "ggplot2 is not installed. Tables and RDS were saved, ",
-      "but figures were not generated."
-    )
-    return(saved_files)
-  }
-
   # ----------------------------------------------------------
   # UMAP 1: original computational clusters
   # ----------------------------------------------------------

@@ -5,24 +5,43 @@
 #' macrophage identity independently from the Framework ontology, whereas the
 #' Framework characterizes lineage-associated and functional-state programs.
 #'
-#' The function accepts either a gene-by-cell expression matrix together with
-#' cluster assignments or a Seurat object. For Seurat objects, expression data
-#' and cluster identities are extracted automatically. The Framework ontology
-#' is version 0.4 by default.
+#' The function accepts a gene-by-cell expression matrix together with
+#' cluster assignments, a Seurat object, or a SingleCellExperiment object.
+#' For Seurat and SingleCellExperiment objects, expression data and cell
+#' embeddings are extracted automatically. Cluster assignments can be
+#' retrieved from object metadata or supplied explicitly. The Framework
+#' ontology is version 0.4 by default.
 #'
 #' @param expression A gene-by-cell expression matrix. Ignored when
 #'   \code{object} is supplied.
-#' @param clusters A vector assigning each cell to a cluster. Ignored when
-#'   \code{object} is supplied.
+#' @param clusters Optional vector assigning each cell to a cluster.
+#'   When \code{object} is a SingleCellExperiment, supplied cluster
+#'   assignments are aligned to cell names and must agree with the
+#'   corresponding metadata column when it is available. When
+#'   \code{object} is a Seurat object, cluster identities are extracted
+#'   from the object.
 #' @param ontology Optional Framework ontology. If \code{NULL}, the default
 #'   ontology is loaded with \code{\link{load_ontology}}.
-#' @param object Optional Seurat object. If supplied, expression data and
-#'   cluster identities are extracted automatically.
-#' @param assay Assay to use when \code{object} is a Seurat object.
-#' @param layer Expression layer to use when \code{object} is a Seurat object.
-#'   If \code{NULL}, available count or data layers are selected automatically.
-#' @param reduction Reduction used to obtain the embedding from a Seurat
-#'   object. If \code{NULL}, an available embedding is selected automatically.
+#' @param object Optional Seurat or SingleCellExperiment object. If supplied,
+#'   expression data and cell embeddings are extracted automatically.
+#' @param assay Assay to use when \code{object} is supplied. Defaults to
+#'   \code{"RNA"} for Seurat objects and \code{"counts"} for
+#'   SingleCellExperiment objects.
+#' @param layer Expression layer to use when \code{object} is a Seurat
+#'   object. If \code{NULL}, available count or data layers are selected
+#'   automatically.
+#' @param cluster_col Name of the column in \code{colData(object)} containing
+#'   cluster assignments when \code{object} is a SingleCellExperiment and
+#'   \code{clusters} is not supplied. Defaults to
+#'   \code{"seurat_clusters"}.
+#' @param reduction Name of the dimensionality reduction used to obtain
+#'   the embedding from a Seurat or SingleCellExperiment object.
+#'   If \code{NULL}, an available embedding is selected automatically.
+#' @param return_format Output format. Either \code{"list"} or
+#'   \code{"SingleCellExperiment"}. The latter requires a
+#'   SingleCellExperiment input and returns the original object with
+#'   Framework results stored in its metadata and cell-level information
+#'   added to its \code{colData}.
 #' @param detect_macrophages Logical indicating whether the independent
 #'   macrophage detector should be run.
 #' @param macrophage_clusters Optional vector specifying clusters to analyze
@@ -37,11 +56,15 @@
 #' @param save_outputs Logical indicating whether analysis results and
 #'   visualization outputs should be written to \code{output_dir}.
 #'
-#' @return A list containing macrophage detection results, Framework profiles,
-#'   similarity, hierarchy, program scores, coverage and coherence diagnostics,
-#'   ontology, annotations, embedding information, and the analyzed cells and
-#'   clusters. When \code{save_outputs = TRUE}, the list also contains paths
-#'   to the generated output files.
+#' @return By default, a list containing macrophage detection results,
+#'   Framework profiles, similarity, hierarchy, program scores, coverage
+#'   and coherence diagnostics, ontology, annotations, embedding
+#'   information, and the analyzed cells and clusters. When
+#'   \code{return_format = "SingleCellExperiment"}, the original
+#'   SingleCellExperiment object is returned with cell-level information
+#'   added to \code{colData} and the complete Framework result stored in
+#'   \code{metadata}. When \code{save_outputs = TRUE}, the result also
+#'   contains paths to the generated output files.
 #'
 
 #' @examples
@@ -83,53 +106,109 @@ analyze_macrophage_profile <- function(
     clusters = NULL,
     ontology = NULL,
     object = NULL,
-    assay = "RNA",
+    assay = NULL,
     layer = NULL,
+    cluster_col = "seurat_clusters",
     reduction = NULL,
     detect_macrophages = TRUE,
     macrophage_clusters = NULL,
     min_core_score = 0.1,
     species = "Human",
     output_dir = "MacrophageFramework_output",
-    save_outputs = TRUE
+    save_outputs = FALSE,
+    return_format = c("list", "SingleCellExperiment")
 ) {
 
   # ----------------------------------------------------------
+  # Output format validation
+  # ----------------------------------------------------------
+  
+  return_format <- match.arg(return_format)
+  
+  if (
+    identical(return_format, "SingleCellExperiment") &&
+    !inherits(object, "SingleCellExperiment")
+  ) {
+    stop(
+      "return_format = 'SingleCellExperiment' requires ",
+      "'object' to be a SingleCellExperiment object."
+    )
+  }
+  
+  # ----------------------------------------------------------
   # Input mode
   # ----------------------------------------------------------
-
+  
+  embedding <- NULL
+  
   if (!is.null(object)) {
-
-    if (!inherits(object, "Seurat")) {
-      stop("object must be a Seurat object.")
+    
+    is_seurat <- inherits(object, "Seurat")
+    is_sce <- inherits(object, "SingleCellExperiment")
+    
+    if (!is_seurat && !is_sce) {
+      stop(
+        "object must be a Seurat or SingleCellExperiment object."
+      )
     }
-
-    expression <- .extract_seurat_expression(
-      object = object,
-      assay = assay,
-      layer = layer
-    )
-
-    clusters <- .extract_seurat_clusters(
-      object = object,
-      cells = colnames(expression)
-    )
-
-    embedding <- .get_embedding(
-      object = object,
-      reduction = reduction
-    )
-
+    
+    if (is_seurat) {
+      
+      if (is.null(assay)) {
+        assay <- "RNA"
+      }
+      
+      expression <- .extract_seurat_expression(
+        object = object,
+        assay = assay,
+        layer = layer
+      )
+      
+      object_clusters <- .extract_seurat_clusters(
+        object = object,
+        cells = colnames(expression)
+      )
+      
+      embedding <- .get_embedding(
+        object = object,
+        reduction = reduction
+      )
+      
+    } else {
+      
+      if (is.null(assay)) {
+        assay <- "counts"
+      }
+      
+      expression <- .extract_sce_expression(
+        object = object,
+        assay = assay
+      )
+      
+      object_clusters <- .extract_sce_clusters(
+        object = object,
+        cells = colnames(expression),
+        clusters = clusters,
+        cluster_col = cluster_col
+      )
+      
+      embedding <- .get_embedding(
+        object = object,
+        reduction = reduction
+      )
+    }
+    
+    clusters <- object_clusters
+    
   } else {
-
-    embedding <- NULL
-
+    
     if (is.null(expression) || is.null(clusters)) {
       stop(
         "Provide either 'object' or both 'expression' and 'clusters'."
       )
     }
   }
+
 
   # ----------------------------------------------------------
   # Basic checks
@@ -282,6 +361,17 @@ analyze_macrophage_profile <- function(
       )
     }
 
+    if (identical(return_format, "SingleCellExperiment")) {
+      return(
+        .build_sce_output(
+          object = object,
+          result = result,
+          clusters = clusters,
+          cluster_col = cluster_col
+        )
+      )
+    }
+    
     return(result)
   }
 
@@ -351,7 +441,88 @@ analyze_macrophage_profile <- function(
     )
   }
 
+  if (identical(return_format, "SingleCellExperiment")) {
+    return(
+      .build_sce_output(
+        object = object,
+        result = result,
+        clusters = clusters,
+        cluster_col = cluster_col
+      )
+    )
+  }
+  
   return(result)
+}
+
+.build_sce_output <- function(
+    object,
+    result,
+    clusters,
+    cluster_col = "seurat_clusters"
+) {
+  
+  if (!inherits(object, "SingleCellExperiment")) {
+    stop("object must be a SingleCellExperiment object.")
+  }
+  
+  sce_out <- object
+  cells <- colnames(sce_out)
+  
+  # Align cluster assignments to the original SCE cells
+  if (is.null(names(clusters))) {
+    
+    if (length(clusters) != length(cells)) {
+      stop("Cluster assignments do not match the SCE cells.")
+    }
+    
+    names(clusters) <- cells
+  }
+  
+  if (!all(cells %in% names(clusters))) {
+    stop("Cluster assignments do not contain all SCE cells.")
+  }
+  
+  clusters <- as.character(clusters[cells])
+  names(clusters) <- cells
+  
+  # Add cluster assignments to colData
+  SummarizedExperiment::colData(sce_out)[[cluster_col]] <-
+    clusters
+  
+  # Identify cells analyzed by the Framework
+  framework_analyzed <- cells %in% result$analyzed_cells
+  
+  SummarizedExperiment::colData(sce_out)$framework_analyzed <-
+    framework_analyzed
+  
+  # Add cellular macrophage detector metrics when available
+  if (!is.null(result$macrophage_detection)) {
+    
+    cell_metrics <- result$macrophage_detection$cell_metrics
+    
+    metric_index <- match(cells, cell_metrics$Cell)
+    
+    metric_columns <- setdiff(
+      colnames(cell_metrics),
+      "Cell"
+    )
+    
+    for (metric in metric_columns) {
+      
+      SummarizedExperiment::colData(sce_out)[[metric]] <-
+        cell_metrics[[metric]][metric_index]
+    }
+  }
+  
+  # Store the complete Framework result in metadata
+  sce_metadata <- S4Vectors::metadata(sce_out)
+  
+  sce_metadata$MacrophageFramework <- result
+  
+  S4Vectors::metadata(sce_out) <- sce_metadata
+  
+  return(sce_out)
 }
 
 .extract_seurat_expression <- function(
@@ -360,15 +531,11 @@ analyze_macrophage_profile <- function(
     layer = NULL
 ) {
 
-  if (!requireNamespace("Seurat", quietly = TRUE)) {
-    stop("The Seurat package is required for Seurat input.")
-  }
-
   if (!inherits(object, "Seurat")) {
     stop("object must be a Seurat object.")
   }
 
-  if (!assay %in% names(object@assays)) {
+  if (!assay %in% SeuratObject::Assays(object)) {
     stop("Assay '", assay, "' was not found in the Seurat object.")
   }
 
@@ -458,6 +625,142 @@ analyze_macrophage_profile <- function(
   return(expression)
 }
 
+# ============================================================
+# Internal: extract SingleCellExperiment expression
+# ============================================================
+
+.extract_sce_expression <- function(
+    object,
+    assay = "counts"
+) {
+  
+  if (!inherits(object, "SingleCellExperiment")) {
+    stop("object must be a SingleCellExperiment object.")
+  }
+  
+  available_assays <- SummarizedExperiment::assayNames(object)
+  
+  if (!assay %in% available_assays) {
+    stop(
+      "Assay '", assay,
+      "' was not found in the SingleCellExperiment object. ",
+      "Available assays: ",
+      paste(available_assays, collapse = ", "),
+      "."
+    )
+  }
+  
+  expression <- SummarizedExperiment::assay(
+    object,
+    assay
+  )
+  
+  if (is.null(rownames(expression))) {
+    stop("The selected assay must have gene names as rownames.")
+  }
+  
+  if (is.null(colnames(expression))) {
+    stop("The selected assay must have cell names as colnames.")
+  }
+  
+  return(expression)
+}
+
+# ============================================================
+# Internal: extract SingleCellExperiment clusters
+# ============================================================
+
+.extract_sce_clusters <- function(
+    object,
+    cells,
+    clusters = NULL,
+    cluster_col = "seurat_clusters"
+) {
+  
+  if (!inherits(object, "SingleCellExperiment")) {
+    stop("object must be a SingleCellExperiment object.")
+  }
+  
+  cell_metadata <- SummarizedExperiment::colData(object)
+  
+  metadata_clusters <- NULL
+  
+  if (cluster_col %in% colnames(cell_metadata)) {
+    
+    metadata_clusters <- as.character(
+      cell_metadata[[cluster_col]]
+    )
+    
+    names(metadata_clusters) <- colnames(object)
+  }
+  
+  if (is.null(clusters)) {
+    
+    if (is.null(metadata_clusters)) {
+      stop(
+        "Cluster assignments were not provided and column '",
+        cluster_col,
+        "' was not found in colData(object)."
+      )
+    }
+    
+    clusters <- metadata_clusters
+    
+  } else {
+    
+    if (is.null(names(clusters))) {
+      
+      if (length(clusters) != ncol(object)) {
+        stop(
+          "The supplied clusters vector must contain one label ",
+          "for each cell in the SingleCellExperiment object."
+        )
+      }
+      
+      names(clusters) <- colnames(object)
+    }
+    
+    if (anyDuplicated(names(clusters))) {
+      stop("The supplied clusters vector contains duplicated cell names.")
+    }
+    
+    if (!all(cells %in% names(clusters))) {
+      stop(
+        "The supplied clusters vector does not contain all analyzed cells."
+      )
+    }
+    
+    clusters <- as.character(clusters[cells])
+    names(clusters) <- cells
+    
+    if (!is.null(metadata_clusters)) {
+      
+      metadata_aligned <- metadata_clusters[cells]
+      
+      if (!identical(
+        unname(clusters),
+        unname(metadata_aligned)
+      )) {
+        stop(
+          "The supplied clusters vector does not match column '",
+          cluster_col,
+          "' in colData(object)."
+        )
+      }
+    }
+  }
+  
+  clusters <- clusters[cells]
+  
+  if (any(is.na(clusters))) {
+    stop("Some analyzed cells have missing cluster assignments.")
+  }
+  
+  clusters <- as.character(clusters)
+  names(clusters) <- cells
+  
+  return(clusters)
+}
 
 # ============================================================
 # Internal: extract Seurat clusters
